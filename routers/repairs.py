@@ -51,6 +51,12 @@ repairs = [
     ),
 ]
 
+prices = {
+    Device.phone: 20000,
+    Device.laptop: 30000,
+    Device.tablet: 25000,
+}
+
 @router.get("/", summary="수리 목록 조회", response_model=list[RepairOut])
 def read_repairs() -> list[Repair]:
     return repairs
@@ -62,3 +68,30 @@ def read_repair(repair_id: int) -> Repair:
             return repair
         
     raise HTTPException(404, f"{repair_id}번 접수가 없어요")
+
+@router.get("/status/{status}", summary="수리 상태별 조회", response_model=list[RepairOut])
+def read_repair_by_status(status: RepairStatus) -> list[Repair]:
+    # NOTE: 해당 status 건이 하나도 없더라도 빈 리스트를 반환
+    return [repair for repair in repairs if repair.status == status]
+
+@router.get("/{repair_id}/bill", summary="수리 단건 작업비 조회")
+def read_repair_bill(repair_id: int) -> Bill:
+    # 0. repairs에 repair_id 없으면 404 raise
+    repair = next((r for r in repairs if r.id == repair_id), None)
+
+    # NOTE: if not repair은 모든 Falsy 값들(None, False, 0, 빈 문자열, 빈 리스트 등)에 해당 - JS의 if (!repair)과 유사
+    # None만 검사하려면 is None 쓰기
+    if repair is None: 
+        raise HTTPException(404, f"{repair_id}번 접수가 없어요")
+
+    # 1. repair.status != RepairStatus.done 이면 400 raise "아직 수리가 끝나지 않았어요"
+    if repair.status != RepairStatus.done:
+        raise HTTPException(400, "아직 수리가 끝나지 않았어요")
+
+    # 2. Bill 모델 응답 데이터 만들기
+    # 2-1. 디바이스별 작업비 매칭 + repair.part_price 후 반환
+    return Bill(
+        id=repair.id,
+        device=repair.device,
+        total=prices[repair.device] + repair.part_price
+    )
