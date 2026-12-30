@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from models.repair import *
+from collections import Counter
 
 router = APIRouter(prefix="/repairs", tags=["수리"])
 
@@ -58,24 +59,34 @@ prices = {
 }
 
 @router.get("/", summary="수리 목록 조회", response_model=list[RepairOut])
-def read_repairs() -> list[Repair]:
+def get_repairs() -> list[Repair]:
     return repairs
 
+@router.get("/summary", summary="수리 상태 요약 조회")
+def get_repair_summary() -> Summary:
+    counts = Counter(repair.status for repair in repairs)
+
+    return Summary(
+        received=counts[RepairStatus.received],
+        repairing=counts[RepairStatus.repairing],
+        done=counts[RepairStatus.done]
+    )
+
+@router.get("/status/{status}", summary="수리 상태별 조회", response_model=list[RepairOut])
+def get_repair_by_status(status: RepairStatus) -> list[Repair]:
+    # NOTE: 해당 status 건이 하나도 없더라도 빈 리스트를 반환
+    return [repair for repair in repairs if repair.status == status]
+
 @router.get("/{repair_id}", summary="수리 단건 조회", response_model=RepairOut)
-def read_repair(repair_id: int) -> Repair:
+def get_repair(repair_id: int) -> Repair:
     for repair in repairs:
         if repair.id == repair_id:
             return repair
         
     raise HTTPException(404, f"{repair_id}번 접수가 없어요")
 
-@router.get("/status/{status}", summary="수리 상태별 조회", response_model=list[RepairOut])
-def read_repair_by_status(status: RepairStatus) -> list[Repair]:
-    # NOTE: 해당 status 건이 하나도 없더라도 빈 리스트를 반환
-    return [repair for repair in repairs if repair.status == status]
-
 @router.get("/{repair_id}/bill", summary="수리 단건 작업비 조회")
-def read_repair_bill(repair_id: int) -> Bill:
+def get_repair_bill(repair_id: int) -> Bill:
     # 0. repairs에 repair_id 없으면 404 raise
     repair = next((r for r in repairs if r.id == repair_id), None)
 

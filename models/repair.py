@@ -36,3 +36,8 @@ class Bill(BaseModel):
 > uv run python -c "from models.repair import Bill; print(Bill(id=1, device='phone', total=100000))"
 id=1 device=<Device.phone: 'phone'> total=100000
 """
+
+class Summary(BaseModel):
+    received: int = Field(description="접수된 건수")
+    repairing: int = Field(description="수리 중인 건수")
+    done: int = Field(description="끝난 건수")
