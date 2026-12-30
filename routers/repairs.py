@@ -86,7 +86,7 @@ def get_repair(repair_id: int) -> Repair:
     raise HTTPException(404, f"{repair_id}번 접수가 없어요")
 
 @router.get("/{repair_id}/bill", summary="수리 단건 작업비 조회")
-def get_repair_bill(repair_id: int) -> Bill:
+def get_bill_by_repair_id(repair_id: int) -> Bill:
     # 0. repairs에 repair_id 없으면 404 raise
     repair = next((r for r in repairs if r.id == repair_id), None)
 
@@ -106,3 +106,16 @@ def get_repair_bill(repair_id: int) -> Bill:
         device=repair.device,
         total=prices[repair.device] + repair.part_price
     )
+
+@router.get("/device/{device}/bills", summary="수리 완료된 기기별 작업비 조회")
+def get_bills_by_device(device: Device) -> list[Bill]:
+    filtered_repairs = [repair for repair in repairs if repair.device == device and repair.status == RepairStatus.done]
+
+    if not filtered_repairs:
+        raise HTTPException(404, f"끝난 {device.value} 수리가 없어요")
+
+    return [Bill(
+        id=repair.id,
+        device=device,
+        total=prices[repair.device] + repair.part_price
+    ) for repair in filtered_repairs]
